@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least privilege for the workflow token.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Lint, typecheck, test, build, audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Dependency audit (fail on high/critical)
+        run: npm audit --omit=dev --audit-level=high
+      - name: No server secrets in browser bundles
+        run: |
+          if grep -rlE "SUPABASE_SECRET_KEY|STRIPE_SECRET_KEY|STRIPE_WEBHOOK_SECRET|ANTHROPIC_API_KEY" .next/static; then
+            echo "::error::Server-only secret names found in client bundles"; exit 1
+          fi
+
+  database:
+    name: Database security rules (RLS)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Apply migrations to a Supabase-like database
+        run: |
+          psql -v ON_ERROR_STOP=1 -q -f supabase/tests/supabase_stub.sql
+          for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -q -f "$f"; done
+      - name: Run RLS / permission attack tests
+        run: |
+          psql -q -f supabase/tests/rls_test.sql > rls.log 2>&1 || true
+          grep -oE "(PASS|FAIL) .*" rls.log
+          if grep -q "FAIL " rls.log; then echo "::error::RLS test failures"; exit 1; fi
+          test "$(grep -c "PASS " rls.log)" -ge 19 || { echo "::error::Expected 19 passing checks"; cat rls.log; exit 1; }
+      - name: Quota cannot be exceeded by concurrent requests
+        run: |
+          psql -qAt -c "insert into auth.users (id, email) values ('cccccccc-0000-0000-0000-000000000003','c@x.com')"
+          for i in $(seq 1 30); do
+            psql -qAt -c "set role service_role; select coalesce(public.claim_usage_slot('cccccccc-0000-0000-0000-000000000003', 5, now() - interval '1 day')::text, 'DENIED')" &
+          done; wait
+          used=$(psql -qAt -c "select count(*) from public.usage_events where user_id='cccccccc-0000-0000-0000-000000000003'")
+          echo "slots claimed: $used (limit 5)"
+          test "$used" -eq 5
