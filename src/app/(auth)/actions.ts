@@ -4,18 +4,17 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { publicEnv } from "@/lib/env";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 
 export type AuthState = { error?: string; message?: string } | undefined;
 
 const Credentials = z.object({
   email: z.email("Enter a valid email address."),
-  password: z.string().min(8, "Password must be at least 8 characters."),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters.")
+    .max(72, "Password must be at most 72 characters."),
 });
-
-function safeNext(value: FormDataEntryValue | null) {
-  const next = typeof value === "string" ? value : "";
-  return next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
-}
 
 export async function login(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const parsed = Credentials.safeParse({
@@ -28,7 +27,7 @@ export async function login(_prev: AuthState, formData: FormData): Promise<AuthS
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) return { error: error.message };
 
-  redirect(safeNext(formData.get("next")));
+  redirect(safeRedirectPath(formData.get("next")));
 }
 
 export async function signup(_prev: AuthState, formData: FormData): Promise<AuthState> {

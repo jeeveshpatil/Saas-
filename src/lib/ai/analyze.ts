@@ -25,6 +25,13 @@ export class AnalysisError extends Error {
   constructor(
     message: string,
     public readonly status: number = 502,
+    /**
+     * True when the model never produced billable output (request rejected, rate limited,
+     * network/API failure), so the user's usage slot can be refunded. Refusals and
+     * truncated output did consume tokens and are not refunded, so failing on purpose
+     * can't be used to get free model calls.
+     */
+    public readonly refundable: boolean = true,
   ) {
     super(message);
   }
@@ -65,22 +72,30 @@ export async function analyzeFeedback(entries: string[]): Promise<AnalysisOutput
       throw new AnalysisError("The AI service is busy. Please try again in a minute.", 429);
     }
     if (error instanceof Anthropic.AuthenticationError) {
-      throw new AnalysisError("AI service is misconfigured (invalid API key).", 500);
+      console.error("Claude authentication failed: check ANTHROPIC_API_KEY");
+      throw new AnalysisError("The AI service is temporarily unavailable.", 503);
     }
     if (error instanceof Anthropic.BadRequestError) {
-      throw new AnalysisError(`AI request was rejected: ${error.message}`, 400);
+      // Don't echo upstream error details to the browser; log them server-side.
+      console.error("Claude rejected the request", error.status, error.message);
+      throw new AnalysisError("The AI service couldn't process this input. Try a smaller or simpler batch.", 400);
+    }
+    // APIConnectionError extends APIError, so it must be checked first.
+    if (error instanceof Anthropic.APIConnectionError) {
+      throw new AnalysisError("Couldn't reach the AI service. Please retry.", 502);
     }
     if (error instanceof Anthropic.APIError) {
+      console.error("Claude API error", error.status, error.message);
       throw new AnalysisError("The AI service returned an error. Please retry.", 502);
     }
     throw error;
   }
 
   if (response.stop_reason === "refusal") {
-    throw new AnalysisError("This feedback couldn't be analysed. Try removing sensitive content.", 422);
+    throw new AnalysisError("This feedback couldn't be analysed. Try removing sensitive content.", 422, false);
   }
   if (response.stop_reason === "max_tokens" || !response.parsed_output) {
-    throw new AnalysisError("The AI response was incomplete. Try a smaller batch.", 502);
+    throw new AnalysisError("The AI response was incomplete. Try a smaller batch.", 502, false);
   }
 
   return {

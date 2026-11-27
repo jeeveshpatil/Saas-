@@ -2,13 +2,17 @@ import { NextResponse } from "next/server";
 import { getUser } from "@/lib/supabase/server";
 import { getStripe } from "@/lib/stripe";
 import { publicEnv } from "@/lib/env";
+import { isSameOrigin } from "@/lib/same-origin";
 
 /** Opens the Stripe Billing Portal (cancel, update card, invoices). */
-export async function POST() {
+export async function POST(request: Request) {
   const siteUrl = publicEnv.siteUrl();
+  if (!isSameOrigin(request)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const { supabase, user } = await getUser();
   if (!user) {
-    return NextResponse.redirect(`${siteUrl}/login?next=/dashboard/billing`, 303);
+    return NextResponse.redirect(new URL("/login?next=/dashboard/billing", siteUrl), 303);
   }
 
   const { data: profile } = await supabase
@@ -17,7 +21,7 @@ export async function POST() {
     .eq("id", user.id)
     .single();
   if (!profile?.stripe_customer_id) {
-    return NextResponse.redirect(`${siteUrl}/dashboard/billing`, 303);
+    return NextResponse.redirect(new URL("/dashboard/billing", siteUrl), 303);
   }
 
   const session = await getStripe().billingPortal.sessions.create({
