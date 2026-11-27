@@ -94,6 +94,8 @@ To test payments, use card `4242 4242 4242 4242` with any future date and any CV
 - **Web:** origin checks on cookie-authenticated POST routes, redirect targets parsed with the WHATWG URL parser (this blocks tricks like `/\evil.com`), redirects built from `NEXT_PUBLIC_SITE_URL` rather than the request's Host header, upstream errors kept out of API responses, and CSP / `X-Frame-Options` / HSTS / `nosniff` headers. React escapes all model output.
 
 ### Testing the database rules
+These tests also run in GitHub Actions on every push and pull request (`.github/workflows/ci.yml`), together with lint, typecheck, unit tests, the build, `npm audit` and a client-bundle secret scan. Dependabot opens weekly dependency updates, and `SECURITY.md` explains how to report a vulnerability privately.
+
 `supabase/tests/rls_test.sql` signs in as one user and tries to read and change another user's data, upgrade itself to Pro, write or delete usage, call the quota function, and `TRUNCATE`. It also checks what anonymous visitors can reach. To run it against a scratch Postgres 15+ database:
 ```bash
 createdb pulseboard_test
