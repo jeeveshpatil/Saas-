@@ -14,7 +14,7 @@ Paste customer feedback (support tickets, reviews, NPS comments). Pulseboard use
 | **Payments** | Free plan (5 analyses/mo) → Pro ($19/mo, 200 analyses/mo) via Stripe Checkout; Billing Portal for card changes and cancellation; webhook syncs subscription state to Postgres |
 | **Dashboard** | KPI tiles, sentiment-over-time chart, recurring themes across analyses, sentiment mix, history, per-plan usage meter |
 | **AI feature** | `claude-opus-5-5` with Zod-validated **structured outputs**: summary, sentiment score + per-entry breakdown, themes with verbatim quotes, prioritised action items. Server-side refusal fallback enabled. |
-| **Security** | Row-level security on every table; clients can only *read* their data (and delete analyses). Plan/billing columns are writable only by the server. Quota enforced server-side before any AI call. |
+| **Security** | Row-level security plus least-privilege grants on every table; plan/billing columns and the usage ledger are server-write-only; quota claimed atomically in Postgres before any AI call; signed, order-independent Stripe webhooks; CSRF origin checks; open-redirect-safe auth redirects; security headers. See [Security](#security). |
 
 ## Architecture
 
@@ -49,10 +49,10 @@ cp .env.example .env.local   # then fill in the values below
 ```
 
 ### 1. Supabase
-1. Create a project. In **SQL Editor**, run `supabase/migrations/20261127000000_init.sql`. If you use the CLI, run `supabase link && supabase db push` instead.
+1. Create a project. In **SQL Editor**, run both files in `supabase/migrations/`, in filename order. If you use the CLI, run `supabase link && supabase db push` instead.
 2. **Project Settings → API Keys:** copy the project URL into `NEXT_PUBLIC_SUPABASE_URL`, the publishable key into `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and the secret key into `SUPABASE_SECRET_KEY`.
 3. **Authentication → URL Configuration:** set Site URL to `http://localhost:3000` and add `http://localhost:3000/auth/callback` (plus your production URL later) to the Redirect URLs.
-4. (Optional, for faster local testing) Turn off **Confirm email** under Authentication → Providers → Email. Sign-up then logs you straight in.
+4. (Optional, for faster local testing only) Turn off **Confirm email** under Authentication → Providers → Email. Sign-up then logs you straight in. **Turn it back on before going live.**
 
 ### 2. Stripe
 1. In test mode, create a product named **Pro** with a recurring monthly price of $19. Copy the price ID into `STRIPE_PRO_PRICE_ID`.
@@ -78,12 +78,37 @@ To test payments, use card `4242 4242 4242 4242` with any future date and any CV
 
 ## Deploy to Vercel
 1. Push to GitHub and import the repo in Vercel.
-2. Add every variable from `.env.example`, setting `NEXT_PUBLIC_SITE_URL` to your production URL.
+2. Add every variable from `.env.example`. Set `NEXT_PUBLIC_SITE_URL` to your exact production URL (for example `https://pulseboard.app`). The CSRF origin check and all auth redirects use it, so on preview deployments the billing buttons return 403 unless you set it per environment.
 3. In Stripe, add a webhook endpoint `https://<your-domain>/api/stripe/webhook` for these events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`. Put its signing secret in `STRIPE_WEBHOOK_SECRET`.
 4. In Supabase Auth URL Configuration, add your production Site URL and its `/auth/callback` redirect.
 
 `/api/analyze` sets `maxDuration = 120`, because large batches can take a while.
 
+## Security
+
+### What the code enforces
+- **Data isolation:** row-level security on every table, plus least-privilege grants. Supabase's defaults would otherwise give every signed-in user `TRUNCATE`, which RLS doesn't cover. Users can read only their own rows and can't change their plan, Stripe IDs or usage.
+- **AI cost abuse:** each analysis first claims a usage slot through `claim_usage_slot()`. That Postgres function takes a per-user lock and counts an append-only usage ledger, so parallel requests can't exceed the quota and deleting analyses doesn't give quota back. Slots are refunded only when the model never produced billable output. Request bodies are size-capped before parsing.
+- **Payments:** webhook signatures are verified. Each event re-fetches the subscription from Stripe, so duplicate or out-of-order events can't flip a plan. Users are matched by the Stripe customer ID the server stored, and a subscription is never attached to another user's account. Checkout refuses to start if a live subscription already exists.
+- **Secrets:** server secrets live in `env-server.ts` behind `server-only`, so a client import fails the build. The browser only gets the Supabase publishable key.
+- **Web:** origin checks on cookie-authenticated POST routes, redirect targets parsed with the WHATWG URL parser (this blocks tricks like `/\evil.com`), redirects built from `NEXT_PUBLIC_SITE_URL` rather than the request's Host header, upstream errors kept out of API responses, and CSP / `X-Frame-Options` / HSTS / `nosniff` headers. React escapes all model output.
+
+### Testing the database rules
+`supabase/tests/rls_test.sql` signs in as one user and tries to read and change another user's data, upgrade itself to Pro, write or delete usage, call the quota function, and `TRUNCATE`. It also checks what anonymous visitors can reach. To run it against a scratch Postgres 15+ database:
+```bash
+createdb pulseboard_test
+psql -d pulseboard_test -f supabase/tests/supabase_stub.sql
+for f in supabase/migrations/*.sql; do psql -d pulseboard_test -f "$f"; done
+psql -d pulseboard_test -f supabase/tests/rls_test.sql   # every line should say PASS
+```
+
+### Settings you need to turn on (code can't enforce these)
+- [ ] **Supabase Auth:** turn email confirmation back on and enable **leaked password protection**.
+- [ ] **Supabase Auth:** enable **CAPTCHA** (Cloudflare Turnstile or hCaptcha) for sign-up and sign-in. Login runs through a Server Action, so Supabase's per-IP rate limits see your server's IP rather than the attacker's. CAPTCHA closes that gap.
+- [ ] **Supabase:** run Security Advisor (Database → Advisors) after applying the migrations.
+- [ ] **Anthropic Console:** set a monthly **spend limit** on the API key as a backstop.
+- [ ] **Stripe:** subscribe the webhook only to the four events listed above. Optionally use a restricted API key limited to Customers, Checkout Sessions, Subscriptions and Billing Portal.
+- [ ] Never commit `.env.local`. `.gitignore` already excludes every `.env*` file except `.env.example`.
+
 ## Notes & next steps
-- The quota check and the insert aren't atomic. Two simultaneous requests at the very end of a quota could both succeed. To close that gap, move the check and the insert into a Postgres function (for example, with a usage counter row and `select … for update`).
 - Ideas: CSV upload, Google/GitHub OAuth, team workspaces, streaming the analysis as it's generated, and scheduled imports from Intercom or Zendesk.

@@ -2,14 +2,21 @@ import { NextResponse } from "next/server";
 import { getUser } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getStripe } from "@/lib/stripe";
-import { publicEnv, serverEnv } from "@/lib/env";
+import { publicEnv } from "@/lib/env";
+import { serverEnv } from "@/lib/env-server";
+import { isSameOrigin } from "@/lib/same-origin";
+import { planFromSubscriptionStatus } from "@/lib/plans";
 
 /** Creates a Stripe Checkout session for the Pro plan and redirects to it. */
-export async function POST() {
+export async function POST(request: Request) {
   const siteUrl = publicEnv.siteUrl();
+  if (!isSameOrigin(request)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   const { supabase, user } = await getUser();
   if (!user) {
-    return NextResponse.redirect(`${siteUrl}/login?next=/dashboard/billing`, 303);
+    return NextResponse.redirect(new URL("/login?next=/dashboard/billing", siteUrl), 303);
   }
 
   const { data: profile } = await supabase
@@ -21,23 +28,37 @@ export async function POST() {
     return NextResponse.json({ error: "Profile not found." }, { status: 404 });
   }
   if (profile.plan === "pro") {
-    return NextResponse.redirect(`${siteUrl}/dashboard/billing`, 303);
+    return NextResponse.redirect(new URL("/dashboard/billing", siteUrl), 303);
   }
 
   const stripe = getStripe();
+  const admin = createAdminClient();
 
-  // Reuse one Stripe customer per user so the billing portal shows full history.
+  // One Stripe customer per user. The idempotency key and conditional update stop
+  // two concurrent checkouts from creating (and storing) two different customers.
   let customerId = profile.stripe_customer_id;
   if (!customerId) {
-    const customer = await stripe.customers.create({
-      email: profile.email,
-      metadata: { user_id: user.id },
-    });
-    customerId = customer.id;
-    await createAdminClient()
+    const customer = await stripe.customers.create(
+      { email: profile.email, metadata: { user_id: user.id } },
+      { idempotencyKey: `create-customer-${user.id}` },
+    );
+    await admin
       .from("profiles")
-      .update({ stripe_customer_id: customerId })
-      .eq("id", user.id);
+      .update({ stripe_customer_id: customer.id })
+      .eq("id", user.id)
+      .is("stripe_customer_id", null);
+    const { data: fresh } = await admin
+      .from("profiles")
+      .select("stripe_customer_id")
+      .eq("id", user.id)
+      .single();
+    customerId = fresh?.stripe_customer_id ?? customer.id;
+  }
+
+  // Don't let a user pay twice (e.g. two tabs, or the webhook hasn't landed yet).
+  const existing = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 10 });
+  if (existing.data.some((s) => planFromSubscriptionStatus(s.status) === "pro")) {
+    return NextResponse.redirect(new URL("/dashboard/billing?checkout=exists", siteUrl), 303);
   }
 
   const session = await stripe.checkout.sessions.create({

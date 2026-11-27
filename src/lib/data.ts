@@ -13,8 +13,9 @@ export const getSession = cache(async () => {
 
   const [{ data: profile }, { count }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).single(),
+    // Usage comes from the append-only ledger, not from analyses (which users can delete).
     supabase
-      .from("analyses")
+      .from("usage_events")
       .select("id", { count: "exact", head: true })
       .gte("created_at", startOfUsagePeriod().toISOString()),
   ]);

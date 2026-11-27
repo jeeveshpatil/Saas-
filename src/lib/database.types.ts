@@ -77,9 +77,27 @@ export type Database = {
           },
         ];
       };
+      usage_events: {
+        Row: { id: string; user_id: string; created_at: string };
+        Insert: { id?: string; user_id: string; created_at?: string };
+        Update: { id?: string; user_id?: string; created_at?: string };
+        Relationships: [
+          {
+            foreignKeyName: "usage_events_user_id_fkey";
+            columns: ["user_id"];
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: { [_ in never]: never };
-    Functions: { [_ in never]: never };
+    Functions: {
+      claim_usage_slot: {
+        Args: { p_user_id: string; p_limit: number; p_since: string };
+        Returns: string | null;
+      };
+    };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };
   };

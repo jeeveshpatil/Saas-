@@ -31,6 +31,12 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
           </p>
         </div>
       )}
+      {checkout === "exists" && (
+        <div role="status" className="flex items-start gap-2 rounded-xl bg-surface-2 px-4 py-3 text-sm text-muted">
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <p>You already have an active subscription. It can take a few seconds to show up here.</p>
+        </div>
+      )}
       {checkout === "cancelled" && (
         <div role="status" className="flex items-start gap-2 rounded-xl bg-surface-2 px-4 py-3 text-sm text-muted">
           <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
