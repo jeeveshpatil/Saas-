@@ -1,26 +1,82 @@
 @import "tailwindcss";
 
+/* Design tokens. Light is default; dark follows the OS. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+  --bg: #f7f7f8;
+  --surface: #ffffff;
+  --surface-2: #f1f1f3;
+  --border: #e4e4e7;
+  --fg: #18181b;
+  --muted: #61616b;
+  --accent: #5b4cf5;
+  --accent-fg: #ffffff;
+  --accent-soft: #eeecfe;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* Sentiment (diverging blue <-> red, gray neutral) — validated for CVD separation. */
+  --pos: #257de0;
+  --neu: #a1a1aa;
+  --neg: #d4493f;
+  --neu-track: #efefef;
+
+  /* Status (reserved: success / warning / error UI only, always paired with icon + text). */
+  --good: #0a8f1f;
+  --warn: #b7791f;
+  --bad: #c53030;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --bg: #0c0c0f;
+    --surface: #16161a;
+    --surface-2: #1e1e23;
+    --border: #2a2a31;
+    --fg: #ededf0;
+    --muted: #9b9ba6;
+    --accent: #7c70ff;
+    --accent-fg: #ffffff;
+    --accent-soft: #221f3d;
+
+    --pos: #338ced;
+    --neu: #71717a;
+    --neg: #e25c4f;
+    --neu-track: #383838;
+
+    --good: #2fbf4a;
+    --warn: #f0b429;
+    --bad: #f56565;
   }
 }
 
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-pos: var(--pos);
+  --color-neu: var(--neu);
+  --color-neg: var(--neg);
+  --color-neu-track: var(--neu-track);
+  --color-good: var(--good);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html {
+  color-scheme: light dark;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+::selection {
+  background: var(--accent-soft);
 }
