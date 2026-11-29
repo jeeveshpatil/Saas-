@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getSession } from "@/lib/data";
-import { billingEnabled } from "@/lib/env-server";
+import { aiEnabled, billingEnabled } from "@/lib/env-server";
 import { AnalyzeForm } from "./analyze-form";
 
 export const metadata: Metadata = { title: "New analysis" };
@@ -21,6 +21,7 @@ export default async function AnalyzePage() {
         quotaExhausted={usage.exhausted}
         planName={plan.name}
         canUpgrade={plan.id === "free" && billingEnabled()}
+        usesClaude={aiEnabled()}
       />
     </div>
   );

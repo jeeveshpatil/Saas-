@@ -13,6 +13,9 @@ const SERVER_FALLBACK_MODELS = new Set([
   "claude-fable-5-1",
 ]);
 
+/** Recorded as the model for analyses made by the free built-in analyzer (no API key). */
+export const BASIC_MODEL = "pulseboard-basic";
+
 export function resolveModel(configured: string | undefined): string {
   const value = configured?.trim();
   return value ? value : DEFAULT_MODEL;

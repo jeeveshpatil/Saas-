@@ -13,11 +13,13 @@ export function AnalyzeForm({
   quotaExhausted,
   planName,
   canUpgrade,
+  usesClaude,
 }: {
   maxChars: number;
   quotaExhausted: boolean;
   planName: string;
   canUpgrade: boolean;
+  usesClaude: boolean;
 }) {
   const router = useRouter();
   const [text, setText] = useState("");
@@ -134,7 +136,13 @@ export function AnalyzeForm({
         </div>
         <div className="flex flex-col-reverse items-stretch justify-between gap-3 border-t border-border px-5 py-4 sm:flex-row sm:items-center">
           <p className="text-xs text-muted">
-            {pending ? "Claude is reading every entry — this usually takes 15–45 seconds." : "Uses 1 analysis from your monthly quota."}
+            {pending
+              ? usesClaude
+                ? "Claude is reading every entry. This usually takes 15–45 seconds."
+                : "Analysing…"
+              : usesClaude
+                ? "Uses 1 analysis from your monthly quota."
+                : "Uses 1 analysis from your monthly quota · basic keyword analysis (no AI key set)."}
           </p>
           <Button type="submit" disabled={pending || entries === 0 || tooLong}>
             {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Sparkles className="size-4" aria-hidden />}

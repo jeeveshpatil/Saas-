@@ -5,6 +5,7 @@ import { Badge, Card, CardHeader, cn } from "@/components/ui";
 import { SentimentBreakdown } from "@/components/charts";
 import { formatScore, scoreLabel, sentimentTone } from "@/lib/sentiment";
 import type { Analysis } from "@/lib/database.types";
+import { BASIC_MODEL } from "@/lib/ai/models";
 
 const priorityStyle = {
   high: "border-l-neg",
@@ -43,6 +44,14 @@ export function AnalysisView({
           {actions}
         </div>
       </div>
+
+      {analysis.model === BASIC_MODEL && (
+        <p className="rounded-xl border border-border bg-surface-2 px-4 py-3 text-sm text-muted">
+          <span className="font-medium text-fg">Basic analysis.</span> This was produced by the
+          free built-in keyword analyzer. Add an Anthropic API key to get Claude&apos;s deeper
+          analysis.
+        </p>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_1.5fr]">
         <Card className="p-5">
@@ -138,8 +147,14 @@ export function AnalysisView({
       </details>
 
       <p className="text-center text-xs text-muted">
-        Analysed by {analysis.model} · {analysis.input_tokens.toLocaleString()} input /{" "}
-        {analysis.output_tokens.toLocaleString()} output tokens
+        {analysis.model === BASIC_MODEL ? (
+          "Analysed by the built-in keyword analyzer"
+        ) : (
+          <>
+            Analysed by {analysis.model} · {analysis.input_tokens.toLocaleString()} input /{" "}
+            {analysis.output_tokens.toLocaleString()} output tokens
+          </>
+        )}
       </p>
     </div>
   );

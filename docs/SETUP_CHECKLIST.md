@@ -64,7 +64,9 @@ Then, under **Settings → Advanced Security** (named *Code security* on some ac
       `stripe listen --forward-to localhost:3000/api/stripe/webhook`
       and copy the printed `whsec_…` → `STRIPE_WEBHOOK_SECRET`
 
-## Part 4: Anthropic: AI (3 min)
+## Part 4: Anthropic: AI (3 min). Optional
+
+> **Optional.** With no API key, the app uses a **free built-in keyword analyzer** that gives the same kind of results (sentiment, themes, quotes, actions), labelled "Basic analysis". Skip this part to run at $0, and add a key later for Claude's deeper analysis.
 
 > A **Claude Pro/Max subscription doesn't include API usage**. The API is billed separately at console.anthropic.com.
 > The app defaults to **Claude Haiku 5.5**, at about **$0.002 per analysis**, so a $5 credit lasts for well over 2,000 analyses.

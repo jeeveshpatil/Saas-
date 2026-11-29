@@ -33,7 +33,7 @@ Paste customer feedback (support tickets, reviews, NPS comments). Pulseboard use
 | **Auth** | Email/password sign-up & login with Supabase Auth, email confirmation callback, session refresh in `proxy.ts`, protected `/dashboard/*` routes |
 | **Payments** *(optional)* | Free plan (5 analyses/mo) → Pro ($19/mo, 200 analyses/mo) via Stripe Checkout; Billing Portal for card changes and cancellation; webhook syncs subscription state to Postgres. Leave the Stripe keys empty to run free-only. |
 | **Dashboard** | KPI tiles, sentiment-over-time chart, recurring themes across analyses, sentiment mix, history, per-plan usage meter |
-| **AI feature** | Claude with Zod-validated **structured outputs**: summary, sentiment score + per-entry breakdown, themes with verbatim quotes, prioritised action items. Defaults to **Claude Haiku 5.5** (about $0.002 per analysis); set `ANTHROPIC_MODEL=claude-opus-5-5` for the richest results, which also turns on the server-side refusal fallback. |
+| **AI feature** | Claude with Zod-validated **structured outputs** (or, with no API key, a free built-in keyword analyzer that returns the same shape, clearly labelled): summary, sentiment score + per-entry breakdown, themes with verbatim quotes, prioritised action items. Defaults to **Claude Haiku 5.5** (about $0.002 per analysis); set `ANTHROPIC_MODEL=claude-opus-5-5` for the richest results, which also turns on the server-side refusal fallback. |
 | **Security** | Row-level security plus least-privilege grants on every table; plan/billing columns and the usage ledger are server-write-only; quota claimed atomically in Postgres before any AI call; signed, order-independent Stripe webhooks; CSRF origin checks; open-redirect-safe auth redirects; security headers. See [Security](#security). |
 
 ## Architecture
@@ -86,8 +86,8 @@ Skip this section to run free-only: the app works without Stripe, and the upgrad
    ```
    Copy the printed `whsec_...` into `STRIPE_WEBHOOK_SECRET`.
 
-### 3. Claude
-Set `ANTHROPIC_API_KEY`. API usage is billed separately from a Claude Pro or Max subscription, so add some credit and a spend limit at console.anthropic.com. `ANTHROPIC_MODEL` is optional and defaults to `claude-haiku-5-5`.
+### 3. Claude (optional)
+Without a key, the app uses its free built-in keyword analyzer, so you can run everything at $0. To use Claude, set `ANTHROPIC_API_KEY`. API usage is billed separately from a Claude Pro or Max subscription, so add some credit and a spend limit at console.anthropic.com. `ANTHROPIC_MODEL` is optional and defaults to `claude-haiku-5-5`.
 
 ### 4. Run it
 ```bash
