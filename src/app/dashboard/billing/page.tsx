@@ -4,6 +4,7 @@ import { Badge, Button, Card, CardHeader, cn } from "@/components/ui";
 import { UsageMeter } from "@/components/usage-meter";
 import { getSession } from "@/lib/data";
 import { PLANS } from "@/lib/plans";
+import { billingEnabled } from "@/lib/env-server";
 
 export const metadata: Metadata = { title: "Billing" };
 
@@ -11,6 +12,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
   const { checkout } = await searchParams;
   const { profile, plan, usage } = await getSession();
   const isPro = plan.id === "pro";
+  const payments = billingEnabled();
   const renews = profile.current_period_end
     ? new Date(profile.current_period_end).toLocaleDateString(undefined, { dateStyle: "long" })
     : null;
@@ -22,6 +24,15 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
         <p className="mt-1 text-sm text-muted">Manage your plan and payment details.</p>
       </div>
 
+      {(!payments || checkout === "disabled") && (
+        <div role="status" className="flex items-start gap-2 rounded-xl bg-surface-2 px-4 py-3 text-sm text-muted">
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <p>
+            Payments aren&apos;t enabled on this deployment, so everyone is on the Free plan.
+            The owner can turn on Pro upgrades by adding Stripe keys.
+          </p>
+        </div>
+      )}
       {checkout === "success" && (
         <div role="status" className="flex items-start gap-2 rounded-xl bg-good/10 px-4 py-3 text-sm text-good">
           <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -64,7 +75,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
           </div>
           <UsageMeter usage={usage} />
         </div>
-        {profile.stripe_customer_id && (
+        {payments && profile.stripe_customer_id && (
           <div className="flex items-center justify-between gap-4 border-t border-border px-5 py-4">
             <p className="text-sm text-muted">Update your card, download invoices or cancel.</p>
             <form action="/api/stripe/portal" method="post">
@@ -95,7 +106,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
                   </li>
                 ))}
               </ul>
-              {p.id === "pro" && !isPro && (
+              {p.id === "pro" && !isPro && payments && (
                 <form action="/api/stripe/checkout" method="post" className="mt-6">
                   <Button className="w-full">Upgrade to Pro</Button>
                 </form>
@@ -105,7 +116,9 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
         })}
       </div>
       <p className="text-center text-xs text-muted">
-        Payments are processed securely by Stripe. In test mode use card 4242 4242 4242 4242.
+        {payments
+          ? "Payments are processed securely by Stripe. In test mode use card 4242 4242 4242 4242."
+          : "Pro upgrades are unavailable until payments are enabled."}
       </p>
     </div>
   );

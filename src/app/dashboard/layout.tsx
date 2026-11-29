@@ -5,6 +5,7 @@ import { Badge, ButtonLink, Logo } from "@/components/ui";
 import { DashboardNav, NavList } from "@/components/dashboard-nav";
 import { UsageMeter } from "@/components/usage-meter";
 import { getSession } from "@/lib/data";
+import { billingEnabled } from "@/lib/env-server";
 
 // The shell (logo, nav) prerenders; anything that reads the session streams in behind Suspense.
 export default function DashboardLayout({ children }: LayoutProps<"/dashboard">) {
@@ -46,7 +47,7 @@ async function AccountPanel() {
           <Badge tone={plan.id === "pro" ? "accent" : "neutral"}>{plan.name}</Badge>
         </div>
         <UsageMeter usage={usage} compact />
-        {plan.id === "free" && (
+        {plan.id === "free" && billingEnabled() && (
           <ButtonLink href="/dashboard/billing" className="mt-4 w-full py-1.5 text-xs">
             Upgrade to Pro
           </ButtonLink>

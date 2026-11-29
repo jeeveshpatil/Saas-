@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { analyzeFeedback, AnalysisError } from "@/lib/ai/analyze";
+import { analyzeFeedback, AnalysisError, type AnalysisOutput } from "@/lib/ai/analyze";
+import { basicAnalysis } from "@/lib/ai/basic-analyzer";
+import { BASIC_MODEL } from "@/lib/ai/models";
+import { aiEnabled } from "@/lib/env-server";
 import { PLANS, splitFeedback, startOfUsagePeriod } from "@/lib/plans";
 
 // Claude analyses of large batches can take a while.
@@ -91,9 +94,12 @@ export async function POST(request: Request) {
   }
 
   // --- Run the analysis ---------------------------------------------------
-  let output;
+  let output: AnalysisOutput;
   try {
-    output = await analyzeFeedback(entries);
+    output = aiEnabled()
+      ? await analyzeFeedback(entries)
+      : // No API key: free keyword-based analyzer with the same result shape.
+        { result: basicAnalysis(entries), model: BASIC_MODEL, inputTokens: 0, outputTokens: 0 };
   } catch (error) {
     const refundable = !(error instanceof AnalysisError) || error.refundable;
     if (refundable) {

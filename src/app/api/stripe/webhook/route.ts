@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { getStripe } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { serverEnv } from "@/lib/env-server";
+import { billingEnabled, serverEnv } from "@/lib/env-server";
 import { planFromSubscriptionStatus } from "@/lib/plans";
 
 /**
@@ -17,6 +17,9 @@ import { planFromSubscriptionStatus } from "@/lib/plans";
  *   never be attached to a profile that already belongs to a different customer.
  */
 export async function POST(request: Request) {
+  if (!billingEnabled()) {
+    return NextResponse.json({ error: "Billing is not configured" }, { status: 503 });
+  }
   const signature = request.headers.get("stripe-signature");
   if (!signature) {
     return NextResponse.json({ error: "Missing signature" }, { status: 400 });
