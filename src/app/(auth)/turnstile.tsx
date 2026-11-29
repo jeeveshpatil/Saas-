@@ -42,26 +42,39 @@ export const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 /**
  * @param resetKey change this value to get a fresh token (tokens are single-use,
  *                 so the widget must reset after every submission attempt).
+ * @param onTokenChange called with the token when the check passes, and with "" when it
+ *                      expires, errors or resets, so the form can block submitting without one.
  */
-export function Turnstile({ resetKey }: { resetKey: unknown }) {
+export function Turnstile({
+  resetKey,
+  onTokenChange,
+}: {
+  resetKey: unknown;
+  onTokenChange?: (token: string) => void;
+}) {
   const container = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const widgetId = useRef<string | undefined>(undefined);
+  const onTokenChangeRef = useRef(onTokenChange);
+  useEffect(() => {
+    onTokenChangeRef.current = onTokenChange;
+  }, [onTokenChange]);
 
   useEffect(() => {
     if (!turnstileSiteKey) return;
     let cancelled = false;
+    const setToken = (token: string) => {
+      if (input.current) input.current.value = token;
+      onTokenChangeRef.current?.(token);
+    };
     loadScript()
       .then(() => {
         if (cancelled || !container.current || !window.turnstile) return;
         widgetId.current = window.turnstile.render(container.current, {
           sitekey: turnstileSiteKey,
-          callback: (token: string) => {
-            if (input.current) input.current.value = token;
-          },
-          "expired-callback": () => {
-            if (input.current) input.current.value = "";
-          },
+          callback: (token: string) => setToken(token),
+          "expired-callback": () => setToken(""),
+          "error-callback": () => setToken(""),
         });
       })
       .catch(() => {
@@ -78,6 +91,7 @@ export function Turnstile({ resetKey }: { resetKey: unknown }) {
     if (widgetId.current && window.turnstile) {
       window.turnstile.reset(widgetId.current);
       if (input.current) input.current.value = "";
+      onTokenChangeRef.current?.("");
     }
   }, [resetKey]);
 
