@@ -12,3 +12,11 @@ export const serverEnv = {
   stripeProPriceId: () =>
     required("STRIPE_PRO_PRICE_ID", process.env.STRIPE_PRO_PRICE_ID),
 };
+
+/**
+ * Payments are optional: without STRIPE_SECRET_KEY + STRIPE_PRO_PRICE_ID the app runs
+ * free-only (no upgrade buttons; Stripe routes refuse politely).
+ */
+export function billingEnabled(): boolean {
+  return Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_PRO_PRICE_ID);
+}

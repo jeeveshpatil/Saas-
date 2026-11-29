@@ -2,8 +2,10 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { AnalysisResultSchema, type AnalysisResult } from "@/lib/ai/schema";
+import { resolveModel, supportsServerFallback } from "@/lib/ai/models";
 
-export const MODEL = "claude-opus-5-5";
+/** Defaults to Claude Haiku 5.5 (lowest cost). Set ANTHROPIC_MODEL=claude-opus-5-5 for the richest analysis. */
+const MODEL = resolveModel(process.env.ANTHROPIC_MODEL);
 
 const SYSTEM_PROMPT = `You are a senior product analyst. You receive a batch of raw customer feedback (support tickets, reviews, survey answers, NPS comments) as numbered entries.
 
@@ -56,9 +58,11 @@ export async function analyzeFeedback(entries: string[]): Promise<AnalysisOutput
         effort: "medium",
         format: betaZodOutputFormat(AnalysisResultSchema),
       },
-      // If a safety classifier declines, the API retries on a suitable fallback model in the same call.
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
+      // If a safety classifier declines, models that support it retry on a fallback model
+      // in the same call. Haiku has no server-side fallback, so nothing is sent for it.
+      ...(supportsServerFallback(MODEL)
+        ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }
+        : {}),
       system: SYSTEM_PROMPT,
       messages: [
         {

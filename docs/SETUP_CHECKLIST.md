@@ -52,7 +52,10 @@ Then, under **Settings → Advanced Security** (named *Code security* on some ac
 - [ ] **Authentication → URL Configuration**: Site URL `http://localhost:3000`;
       Redirect URLs: add `http://localhost:3000/auth/callback`
 
-## Part 3: Stripe: payments (10 min, stay in **Test mode**)
+## Part 3: Stripe: payments (10 min, stay in **Test mode**). Optional
+
+> **Optional.** Skip this whole part (and the Stripe steps in Part 6) to run free-only. Everything else works, and the upgrade buttons are hidden. You can add Stripe later.
+
 
 - [ ] **Product catalog → Add product**: name `Pro`, recurring, **$19 / month**. Copy the **price ID** (`price_…`) → `STRIPE_PRO_PRICE_ID`
 - [ ] **Developers → API keys**: Secret key (`sk_test_…`) → `STRIPE_SECRET_KEY`
@@ -63,7 +66,12 @@ Then, under **Settings → Advanced Security** (named *Code security* on some ac
 
 ## Part 4: Anthropic: AI (3 min)
 
+> A **Claude Pro/Max subscription doesn't include API usage**. The API is billed separately at console.anthropic.com.
+> The app defaults to **Claude Haiku 5.5**, at about **$0.002 per analysis**, so a $5 credit lasts for well over 2,000 analyses.
+
+- [ ] **console.anthropic.com → Settings → Billing**: add a small amount of credit (e.g. $5)
 - [ ] **console.anthropic.com → API Keys → Create key** → `ANTHROPIC_API_KEY`
+- [ ] *(Optional)* `ANTHROPIC_MODEL=claude-opus-5-5` for richer analysis (about $0.05–0.10 each)
 - [ ] **Settings → Limits**: set a **monthly spend limit** (e.g. $20) as a hard safety net.
 
 ## Part 5: Run it locally and test end to end (15 min)

@@ -12,10 +12,12 @@ export function AnalyzeForm({
   maxChars,
   quotaExhausted,
   planName,
+  canUpgrade,
 }: {
   maxChars: number;
   quotaExhausted: boolean;
   planName: string;
+  canUpgrade: boolean;
 }) {
   const router = useRouter();
   const [text, setText] = useState("");
@@ -40,7 +42,7 @@ export function AnalyzeForm({
       if (!res.ok || !body.id) {
         setError({
           message: body.error ?? "Something went wrong. Please try again.",
-          upgrade: body.code === "quota_exceeded" || body.code === "input_too_large",
+          upgrade: canUpgrade && (body.code === "quota_exceeded" || body.code === "input_too_large"),
         });
         setPending(false);
         return;
@@ -59,11 +61,14 @@ export function AnalyzeForm({
         <AlertCircle className="size-8 text-warn" aria-hidden />
         <h2 className="mt-3 font-semibold">You&apos;ve reached this month&apos;s limit</h2>
         <p className="mt-1 max-w-sm text-sm text-muted">
-          Your {planName} plan analyses reset on the 1st. Upgrade to Pro for 200 analyses a month.
+          Your {planName} plan analyses reset on the 1st.
+          {canUpgrade && " Upgrade to Pro for 200 analyses a month."}
         </p>
-        <ButtonLink href="/dashboard/billing" className="mt-6">
-          View plans
-        </ButtonLink>
+        {canUpgrade && (
+          <ButtonLink href="/dashboard/billing" className="mt-6">
+            View plans
+          </ButtonLink>
+        )}
       </Card>
     );
   }

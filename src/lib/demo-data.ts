@@ -141,7 +141,7 @@ export const DEMO_ANALYSES: Analysis[] = seeds.map((s, i) => ({
   item_count: s.items,
   sentiment_score: s.result.sentiment_score,
   result: s.result,
-  model: "claude-opus-5-5",
+  model: "claude-haiku-5-5",
   input_tokens: 0,
   output_tokens: 0,
   created_at: s.date,
