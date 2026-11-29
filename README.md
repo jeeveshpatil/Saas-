@@ -2,6 +2,26 @@
 
 Paste customer feedback (support tickets, reviews, NPS comments). Pulseboard uses **Claude** to group it into themes, score sentiment, and recommend prioritised action items. It's a complete SaaS: auth, a usage-metered free tier, Stripe subscriptions, and a dashboard with trend charts.
 
+[![CI](https://github.com/jeeveshpatil/Saas-/actions/workflows/ci.yml/badge.svg)](https://github.com/jeeveshpatil/Saas-/actions/workflows/ci.yml)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fjeeveshpatil%2FSaas-&project-name=pulseboard&env=NEXT_PUBLIC_SITE_URL,NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,SUPABASE_SECRET_KEY,STRIPE_SECRET_KEY,STRIPE_WEBHOOK_SECRET,STRIPE_PRO_PRICE_ID,ANTHROPIC_API_KEY&envDescription=Supabase%2C%20Stripe%20and%20Anthropic%20keys.%20See%20.env.example%20and%20docs%2FSETUP_CHECKLIST.md&envLink=https%3A%2F%2Fgithub.com%2Fjeeveshpatil%2FSaas-%2Fblob%2Fmain%2Fdocs%2FSETUP_CHECKLIST.md)
+
+![Pulseboard dashboard](docs/screenshots/dashboard.png)
+
+<details>
+<summary>More screenshots: analysis detail, dark mode, mobile, landing page</summary>
+
+| Analysis detail | Dark mode |
+|---|---|
+| ![Analysis](docs/screenshots/analysis.png) | ![Dark mode](docs/screenshots/dashboard-dark.png) |
+
+| Mobile | Landing page |
+|---|---|
+| ![Mobile](docs/screenshots/mobile.png) | ![Landing](docs/screenshots/landing.png) |
+
+</details>
+
+> **Getting it live?** Follow [`docs/SETUP_CHECKLIST.md`](docs/SETUP_CHECKLIST.md): every account, key and setting, in order.
+
 **Stack:** Next.js 16 (App Router, Cache Components) · TypeScript · Supabase (Auth + Postgres + RLS) · Stripe (Checkout, Billing Portal, webhooks) · Claude API (structured outputs) · Tailwind CSS v4 · Vercel
 
 > Try the UI without any setup: run the app and open **`/demo`**, which shows the real dashboard components with sample data.
@@ -94,7 +114,7 @@ To test payments, use card `4242 4242 4242 4242` with any future date and any CV
 - **Web:** origin checks on cookie-authenticated POST routes, redirect targets parsed with the WHATWG URL parser (this blocks tricks like `/\evil.com`), redirects built from `NEXT_PUBLIC_SITE_URL` rather than the request's Host header, upstream errors kept out of API responses, and CSP / `X-Frame-Options` / HSTS / `nosniff` headers. React escapes all model output.
 
 ### Testing the database rules
-These tests also run in GitHub Actions on every push and pull request (`.github/workflows/ci.yml`), together with lint, typecheck, unit tests, the build, `npm audit` and a client-bundle secret scan. Dependabot opens weekly dependency updates, and `SECURITY.md` explains how to report a vulnerability privately.
+These tests also run in GitHub Actions on every push and pull request (`.github/workflows/ci.yml`), together with lint, typecheck, unit tests, the build, `npm audit`, a client-bundle secret scan, and a full-history credential scan with gitleaks. Dependabot opens weekly dependency updates, and `SECURITY.md` explains how to report a vulnerability privately.
 
 `supabase/tests/rls_test.sql` signs in as one user and tries to read and change another user's data, upgrade itself to Pro, write or delete usage, call the quota function, and `TRUNCATE`. It also checks what anonymous visitors can reach. To run it against a scratch Postgres 15+ database:
 ```bash
@@ -105,9 +125,10 @@ psql -d pulseboard_test -f supabase/tests/rls_test.sql   # every line should say
 ```
 
 ### Settings you need to turn on (code can't enforce these)
-- [ ] **Supabase Auth:** turn email confirmation back on and enable **leaked password protection**.
-- [ ] **Supabase Auth:** enable **CAPTCHA** (Cloudflare Turnstile or hCaptcha) for sign-up and sign-in. Login runs through a Server Action, so Supabase's per-IP rate limits see your server's IP rather than the attacker's. CAPTCHA closes that gap.
+- [ ] **Supabase Auth:** turn email confirmation back on. On the Pro plan, also enable **leaked password protection**.
+- [ ] **CAPTCHA (Cloudflare Turnstile):** set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and redeploy first, then enable CAPTCHA in Supabase → Authentication → Attack Protection with the Turnstile secret key. Login runs through a Server Action, so Supabase's per-IP rate limits see your server's IP rather than the attacker's; CAPTCHA closes that gap. Enabling it in Supabase *before* the site key is set breaks sign-up and login. The full steps are in [`docs/SETUP_CHECKLIST.md`](docs/SETUP_CHECKLIST.md#part-7-production-hardening-10-min).
 - [ ] **Supabase:** run Security Advisor (Database → Advisors) after applying the migrations.
+- [ ] **GitHub:** turn on Dependabot alerts, secret scanning and push protection, CodeQL and branch protection for `main`. The plan-by-plan table is in the checklist.
 - [ ] **Anthropic Console:** set a monthly **spend limit** on the API key as a backstop.
 - [ ] **Stripe:** subscribe the webhook only to the four events listed above. Optionally use a restricted API key limited to Customers, Checkout Sessions, Subscriptions and Billing Portal.
 - [ ] Never commit `.env.local`. `.gitignore` already excludes every `.env*` file except `.env.example`.

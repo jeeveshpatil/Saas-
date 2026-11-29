@@ -38,6 +38,19 @@ jobs:
             echo "::error::Server-only secret names found in client bundles"; exit 1
           fi
 
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # scan the whole history, not just the latest commit
+          persist-credentials: false
+      - name: Scan for committed credentials
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.21.2 \
+            detect --source /repo --redact --verbose --exit-code 1
+
   database:
     name: Database security rules (RLS)
     runs-on: ubuntu-latest
