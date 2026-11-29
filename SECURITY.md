@@ -4,7 +4,9 @@
 
 Please **do not open a public issue** for security problems.
 Report them privately through GitHub: **Security → Report a vulnerability** on this repository
-(GitHub private vulnerability reporting). Include steps to reproduce and the impact you observed.
+(GitHub private vulnerability reporting, available while the repository is public). If that
+option isn't shown, contact the maintainer privately via their GitHub profile. Include steps to
+reproduce and the impact you observed.
 
 You can expect an acknowledgement within 3 business days.
 

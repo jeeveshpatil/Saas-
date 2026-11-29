@@ -6,6 +6,12 @@ import { createClient } from "@/lib/supabase/server";
 import { publicEnv } from "@/lib/env";
 import { safeRedirectPath } from "@/lib/safe-redirect";
 
+/** Turnstile token (present when CAPTCHA is configured); Supabase Auth verifies it. */
+function captchaToken(formData: FormData): string | undefined {
+  const token = formData.get("captchaToken");
+  return typeof token === "string" && token ? token : undefined;
+}
+
 export type AuthState = { error?: string; message?: string } | undefined;
 
 const Credentials = z.object({
@@ -24,7 +30,10 @@ export async function login(_prev: AuthState, formData: FormData): Promise<AuthS
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  const { error } = await supabase.auth.signInWithPassword({
+    ...parsed.data,
+    options: { captchaToken: captchaToken(formData) },
+  });
   if (error) return { error: error.message };
 
   redirect(safeRedirectPath(formData.get("next")));
@@ -46,6 +55,7 @@ export async function signup(_prev: AuthState, formData: FormData): Promise<Auth
     password: parsed.data.password,
     options: {
       data: { full_name: parsed.data.fullName },
+      captchaToken: captchaToken(formData),
       emailRedirectTo: `${publicEnv.siteUrl()}/auth/callback?next=/dashboard`,
     },
   });
