@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getSession } from "@/lib/data";
+import { aiEnabled, billingEnabled } from "@/lib/env-server";
 import { AnalyzeForm } from "./analyze-form";
 
 export const metadata: Metadata = { title: "New analysis" };
@@ -15,7 +16,13 @@ export default async function AnalyzePage() {
           {usage.limit} analyses left this month.
         </p>
       </div>
-      <AnalyzeForm maxChars={plan.maxInputChars} quotaExhausted={usage.exhausted} planName={plan.name} />
+      <AnalyzeForm
+        maxChars={plan.maxInputChars}
+        quotaExhausted={usage.exhausted}
+        planName={plan.name}
+        canUpgrade={plan.id === "free" && billingEnabled()}
+        usesClaude={aiEnabled()}
+      />
     </div>
   );
 }

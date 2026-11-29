@@ -31,9 +31,9 @@ Paste customer feedback (support tickets, reviews, NPS comments). Pulseboard use
 | | |
 |---|---|
 | **Auth** | Email/password sign-up & login with Supabase Auth, email confirmation callback, session refresh in `proxy.ts`, protected `/dashboard/*` routes |
-| **Payments** | Free plan (5 analyses/mo) → Pro ($19/mo, 200 analyses/mo) via Stripe Checkout; Billing Portal for card changes and cancellation; webhook syncs subscription state to Postgres |
+| **Payments** *(optional)* | Free plan (5 analyses/mo) → Pro ($19/mo, 200 analyses/mo) via Stripe Checkout; Billing Portal for card changes and cancellation; webhook syncs subscription state to Postgres. Leave the Stripe keys empty to run free-only. |
 | **Dashboard** | KPI tiles, sentiment-over-time chart, recurring themes across analyses, sentiment mix, history, per-plan usage meter |
-| **AI feature** | `claude-opus-5-5` with Zod-validated **structured outputs**: summary, sentiment score + per-entry breakdown, themes with verbatim quotes, prioritised action items. Server-side refusal fallback enabled. |
+| **AI feature** | Claude with Zod-validated **structured outputs** (or, with no API key, a free built-in keyword analyzer that returns the same shape, clearly labelled): summary, sentiment score + per-entry breakdown, themes with verbatim quotes, prioritised action items. Defaults to **Claude Haiku 5.5** (about $0.002 per analysis); set `ANTHROPIC_MODEL=claude-opus-5-5` for the richest results, which also turns on the server-side refusal fallback. |
 | **Security** | Row-level security plus least-privilege grants on every table; plan/billing columns and the usage ledger are server-write-only; quota claimed atomically in Postgres before any AI call; signed, order-independent Stripe webhooks; CSRF origin checks; open-redirect-safe auth redirects; security headers. See [Security](#security). |
 
 ## Architecture
@@ -74,7 +74,9 @@ cp .env.example .env.local   # then fill in the values below
 3. **Authentication → URL Configuration:** set Site URL to `http://localhost:3000` and add `http://localhost:3000/auth/callback` (plus your production URL later) to the Redirect URLs.
 4. (Optional, for faster local testing only) Turn off **Confirm email** under Authentication → Providers → Email. Sign-up then logs you straight in. **Turn it back on before going live.**
 
-### 2. Stripe
+### 2. Stripe (optional)
+Skip this section to run free-only: the app works without Stripe, and the upgrade buttons are hidden.
+
 1. In test mode, create a product named **Pro** with a recurring monthly price of $19. Copy the price ID into `STRIPE_PRO_PRICE_ID`.
 2. Copy the secret key into `STRIPE_SECRET_KEY`.
 3. Enable the **Customer portal** (Settings → Billing → Customer portal).
@@ -84,8 +86,8 @@ cp .env.example .env.local   # then fill in the values below
    ```
    Copy the printed `whsec_...` into `STRIPE_WEBHOOK_SECRET`.
 
-### 3. Claude
-Set `ANTHROPIC_API_KEY`.
+### 3. Claude (optional)
+Without a key, the app uses its free built-in keyword analyzer, so you can run everything at $0. To use Claude, set `ANTHROPIC_API_KEY`. API usage is billed separately from a Claude Pro or Max subscription, so add some credit and a spend limit at console.anthropic.com. `ANTHROPIC_MODEL` is optional and defaults to `claude-haiku-5-5`.
 
 ### 4. Run it
 ```bash
