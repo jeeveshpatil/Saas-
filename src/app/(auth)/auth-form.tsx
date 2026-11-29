@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button, Field } from "@/components/ui";
 import type { AuthState } from "./actions";
+import { Turnstile } from "./turnstile";
 
 export function AuthForm({
   mode,
@@ -39,6 +40,8 @@ export function AuthForm({
         required
         hint={mode === "signup" ? "At least 8 characters." : undefined}
       />
+
+      <Turnstile resetKey={state} />
 
       {state?.error && (
         <p role="alert" className="rounded-lg bg-bad/10 px-3 py-2 text-sm text-bad">
