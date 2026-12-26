@@ -5,12 +5,10 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { publicEnv } from "@/lib/env";
 import { safeRedirectPath } from "@/lib/safe-redirect";
+import { readCaptchaToken } from "@/lib/captcha";
 
-/** Turnstile token (present when CAPTCHA is configured); Supabase Auth verifies it. */
-function captchaToken(formData: FormData): string | undefined {
-  const token = formData.get("captchaToken");
-  return typeof token === "string" && token ? token : undefined;
-}
+/** CAPTCHA is on when the Turnstile site key is set; Supabase Auth then verifies the token. */
+const captchaEnabled = () => Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
 
 export type AuthState = { error?: string; message?: string } | undefined;
 
@@ -29,10 +27,13 @@ export async function login(_prev: AuthState, formData: FormData): Promise<AuthS
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
 
+  const captcha = readCaptchaToken(formData, captchaEnabled());
+  if (captcha.error) return { error: captcha.error };
+
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({
     ...parsed.data,
-    options: { captchaToken: captchaToken(formData) },
+    options: { captchaToken: captcha.token },
   });
   if (error) return { error: error.message };
 
@@ -49,13 +50,16 @@ export async function signup(_prev: AuthState, formData: FormData): Promise<Auth
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
 
+  const captcha = readCaptchaToken(formData, captchaEnabled());
+  if (captcha.error) return { error: captcha.error };
+
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
       data: { full_name: parsed.data.fullName },
-      captchaToken: captchaToken(formData),
+      captchaToken: captcha.token,
       emailRedirectTo: `${publicEnv.siteUrl()}/auth/callback?next=/dashboard`,
     },
   });
